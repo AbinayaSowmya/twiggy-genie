@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Genie</title>
+<style>body{font-family:system-ui;max-width:640px;margin:auto;padding:12px}#log div{margin:8px 0;white-space:pre-wrap}
+.me{text-align:right;color:#06c}.tool{font:12px monospace;color:#777}#cart{border:1px solid #ccc;padding:8px;white-space:pre-wrap}
+form{display:flex;gap:8px}input{flex:1;padding:8px}</style>
+<h3>Twiggy Genie</h3><div id="cart">Cart is empty</div><div id="log"></div>
+<form id="f"><input id="m" placeholder="Something spicy under ₹300" autocomplete="off"><button id="b">Send</button></form>
+<script>
+let token;
+const add=(t,c)=>{const d=document.createElement("div");d.textContent=t;d.className=c||"";log.append(d);d.scrollIntoView()};
+const post=(u,b)=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+f.onsubmit=async e=>{e.preventDefault();const message=m.value.trim();if(!message||b.disabled)return;
+ m.value="";b.disabled=true;add(message,"me");
+ try{
+  // Demo profile; replace with the login screen.
+  token??=(await(await post("api/eval/token",{diet:"veg",allergens:["peanut"],city:"Chennai",budget:500})).json()).token;
+  const r=await post("api/chat",{token,message});const rd=r.body.pipeThrough(new TextDecoderStream()).getReader();let buf="";
+  for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;const lines=buf.split("\n");buf=lines.pop();
+   for(const l of lines){const ev=JSON.parse(l);
+    if(ev.type==="tool")add("→ "+ev.name+" "+JSON.stringify(ev.args),"tool");
+    if(ev.type==="result"&&ev.out.error)add("✗ "+ev.out.error,"tool");
+    if(ev.type==="text"||ev.type==="error")add(ev.text);
+    if(ev.type==="cart")cart.textContent=ev.cart.items.length?ev.cart.items.map(i=>i.qty+" × "+i.name+" ₹"+i.price).join("\n")+"\nTotal ₹"+ev.cart.total:"Cart is empty";}}
+ }catch(err){add("Request failed: "+err.message)}
+ b.disabled=false};
+</script>
