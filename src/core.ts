@@ -23,6 +23,7 @@ async function issueToken(id: number) {
 }
 export async function createUser(input: unknown, email?: string, password?: string) {
   const p = Profile.parse(input);
+  if (email && (await q("select 1 from users where email=$1", [email])).length) throw new Refused("Email already registered");
   const salt = randomBytes(16).toString("hex");
   const stored = password ? `${salt}:${scryptSync(password, salt, 32).toString("hex")}` : null;
   const [u] = await q(`insert into users(email,password,diet,allergens,city,address,lat,lng,budget)
@@ -166,3 +167,14 @@ export async function menu(u: User, restaurantId: string) {
   if (!rows.length) throw new Refused("Restaurant not found in your city");
   return rows.map((d) => ({ dishId: d.id as string, name: d.name as string, price: d.price as number, blocked: violation(u, d) }));
 }
+
+export const getProfile = (u: User) => ({ diet: u.diet, allergens: u.allergens, city: u.city, address: u.address, budget: u.budget });
+export async function updateProfile(u: User, input: unknown) {
+  const p = Profile.parse(input);
+  await q("update users set diet=$1, allergens=$2, city=$3, address=$4, budget=$5 where id=$6",
+    [p.diet, p.allergens, p.city, p.address, p.budget, u.id]);
+  return getProfile({ ...p, id: u.id });
+}
+export const cities = async () => (await q("select distinct city from restaurants order by city")).map((r) => r.city as string);
+export const restaurants = (u: User) =>
+  q("select id, name, cuisine, rating, is_open from restaurants where lower(city)=lower($1) order by rating desc", [u.city]);

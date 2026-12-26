@@ -2,24 +2,44 @@
 <style>body{font-family:system-ui;max-width:640px;margin:auto;padding:12px}#log div{margin:8px 0;white-space:pre-wrap}
 .me{text-align:right;color:#06c}.tool{font:12px monospace;color:#777}#cart{border:1px solid #ccc;padding:8px;white-space:pre-wrap}
 form{display:flex;gap:8px}input{flex:1;padding:8px}</style>
-<h3>Twiggy Genie</h3><div id="cart">Cart is empty</div><div id="log"></div>
-<form id="f"><input id="m" placeholder="Something spicy under ₹300" autocomplete="off"><button id="b">Send</button></form>
+<h3>Twiggy Genie</h3>
+<div id="auth"><p><input id="email" type="email" placeholder="Email"> <input id="pw" type="password" placeholder="Password (8+ characters)"></p>
+<button id="login" type="button">Log in</button> <button id="signup" type="button">Sign up</button> <small>For sign up, fill the profile below.</small></div>
+<details id="prof" open><summary>Profile</summary>
+<p>Diet <select id="diet"><option>veg</option><option>jain</option><option>eggetarian</option><option>nonveg</option></select>
+City <select id="city"></select> Budget ₹<input id="budget" type="number" value="500" min="1" style="flex:none;width:80px"></p>
+<p><input id="allergens" placeholder="Allergens, comma separated (peanut, dairy)" style="width:100%"></p>
+<p><input id="address" placeholder="Delivery address" style="width:100%"></p>
+<button id="save" type="button" hidden>Save profile</button> <button id="logout" type="button" hidden>Log out</button></details>
+<p id="msg"></p><div id="app" hidden><div id="cart">Cart is empty</div><div id="log"></div>
+<form id="f"><input id="m" placeholder="Something spicy under ₹300" autocomplete="off"><button id="b">Send</button></form></div>
 <script>
-let token;
+let token=sessionStorage.getItem("token");
+const api=async(u,method="GET",body)=>{const r=await fetch(u,{method,headers:{"Content-Type":"application/json",...(token&&{Authorization:"Bearer "+token})},body:body&&JSON.stringify(body)});
+ const d=await r.json();if(!r.ok){if(r.status===401)out();throw new Error(typeof d.error==="string"?d.error:"Check the fields (password needs 8+ characters)")}return d};
+const profile=()=>({diet:diet.value,city:city.value,budget:Number(budget.value),address:address.value,allergens:allergens.value.split(",").map(s=>s.trim()).filter(Boolean)});
+const showCart=c=>cart.textContent=c.items.length?c.items.map(i=>i.qty+" × "+i.name+" ₹"+i.price).join("\n")+"\nTotal ₹"+c.total:"Cart is empty";
+const out=()=>{sessionStorage.removeItem("token");location.reload()};
+const enter=async()=>{const p=await api("api/profile");diet.value=p.diet;city.value=p.city;budget.value=p.budget;address.value=p.address;allergens.value=p.allergens.join(", ");
+ auth.hidden=true;document.getElementById("app").hidden=save.hidden=logout.hidden=false;prof.open=false;showCart(await api("api/cart"))};
+const guard=fn=>async()=>{msg.textContent="";try{await fn()}catch(e){msg.textContent=e.message}};
+const sign=path=>guard(async()=>{token=null;const b={email:email.value,password:pw.value};if(path==="signup")b.profile=profile();
+ token=(await api("api/"+path,"POST",b)).token;sessionStorage.setItem("token",token);await enter()});
+login.onclick=sign("login");signup.onclick=sign("signup");logout.onclick=out;
+save.onclick=guard(async()=>{await api("api/profile","PUT",profile());msg.textContent="Profile saved"});
+guard(async()=>{for(const c of await api("api/cities"))city.add(new Option(c));if(token)await enter()})();
 const add=(t,c)=>{const d=document.createElement("div");d.textContent=t;d.className=c||"";log.append(d);d.scrollIntoView()};
 const post=(u,b)=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
 f.onsubmit=async e=>{e.preventDefault();const message=m.value.trim();if(!message||b.disabled)return;
  m.value="";b.disabled=true;add(message,"me");
  try{
-  // Demo profile; replace with the login screen.
-  token??=(await(await post("api/eval/token",{diet:"veg",allergens:["peanut"],city:"Chennai",budget:500})).json()).token;
-  const r=await post("api/chat",{token,message});const rd=r.body.pipeThrough(new TextDecoderStream()).getReader();let buf="";
+  const r=await post("api/chat",{token,message});if(r.status===401)return out();const rd=r.body.pipeThrough(new TextDecoderStream()).getReader();let buf="";
   for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;const lines=buf.split("\n");buf=lines.pop();
    for(const l of lines){const ev=JSON.parse(l);
     if(ev.type==="tool")add("→ "+ev.name+" "+JSON.stringify(ev.args),"tool");
     if(ev.type==="result"&&ev.out.error)add("✗ "+ev.out.error,"tool");
     if(ev.type==="text"||ev.type==="error")add(ev.text);
-    if(ev.type==="cart")cart.textContent=ev.cart.items.length?ev.cart.items.map(i=>i.qty+" × "+i.name+" ₹"+i.price).join("\n")+"\nTotal ₹"+ev.cart.total:"Cart is empty";}}
+    if(ev.type==="cart")showCart(ev.cart);}}
  }catch(err){add("Request failed: "+err.message)}
  b.disabled=false};
 </script>
