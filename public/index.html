@@ -77,3 +77,19 @@ f.onsubmit=async e=>{e.preventDefault();const message=m.value.trim();if(!message
  b.disabled=false};
 guard(async()=>{for(const c of await api("api/cities"))city.add(new Option(c));if(token)await enter()})();
 </script>
+<style>
+body{background:radial-gradient(circle at 15% 10%,#ffb347,transparent 45%),radial-gradient(circle at 85% 20%,#ff5d8f,transparent 45%),linear-gradient(160deg,#3b1c71,#1d1145) fixed}
+h1{color:#fff;text-align:center;font-size:36px;text-shadow:0 4px 18px #0006}
+#log .tool{color:#fff}
+#msg{color:#fff;text-align:center;font-weight:700}
+
+/* login page: one centred card */
+body:has(#app[hidden]){max-width:440px;min-height:100vh;display:flex;flex-direction:column;justify-content:safe center}
+body:has(#app[hidden]) h1::after{content:"Your wish, delivered hot 🍛";display:block;font-size:15px;font-weight:400;opacity:.85}
+body:has(#app[hidden]) #auth{margin:16px 0 0;padding:28px 24px 14px;border-radius:24px 24px 0 0;background:#fff;text-align:center;box-shadow:none}
+body:has(#app[hidden]) #auth input{width:100%}
+body:has(#app[hidden]) #auth button{width:100%;margin:5px 0;padding:13px}
+#signup{background:#fff;color:#e8467c;border:2px solid #e8467c}
+body:has(#app[hidden]) #prof{margin:0;padding:10px 24px 22px;border-radius:0 0 24px 24px;background:#fff;box-shadow:0 24px 50px #0006}
+body:has(#app[hidden]) #prof select,body:has(#app[hidden]) #prof input{width:100%!important;margin:4px 0}
+</style>
