@@ -1,7 +1,23 @@
 import { PGlite } from "@electric-sql/pglite";
-// Embedded Postgres for development. Swap for Neon/Supabase when deploying.
-export const db = new PGlite(process.env.DATA_DIR);
-export const q = async <T = any>(sql: string, p: unknown[] = []) => (await db.query<T>(sql, p)).rows;
+import pg from "pg";
+// DATABASE_URL (Neon, Supabase) is used when set; otherwise an embedded Postgres.
+function connect() {
+  if (!process.env.DATABASE_URL) return new PGlite(process.env.DATA_DIR);
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  pool.on("error", (e) => console.error("Database connection lost:", e.message));
+  return {
+    query: (sql: string, p?: unknown[]) => pool.query(sql, p),
+    exec: (sql: string) => pool.query(sql),
+    async transaction(fn: (tx: pg.PoolClient) => Promise<void>) {
+      const c = await pool.connect();
+      try { await c.query("begin"); await fn(c); await c.query("commit"); }
+      catch (e) { await c.query("rollback"); throw e; }
+      finally { c.release(); }
+    },
+  };
+}
+export const db: any = connect();
+export const q = async <T = any>(sql: string, p: unknown[] = []): Promise<T[]> => (await db.query(sql, p)).rows;
 
 await db.exec(`
 create table if not exists users(id serial primary key, email text unique, password text,

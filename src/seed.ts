@@ -3,7 +3,8 @@ import { db } from "./db.js";
 
 const load = (f: string) => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url), "utf8"));
 
-await db.transaction(async (tx) => {
+const [{ n }] = (await db.query("select count(*)::int n from dishes")).rows;
+if (n < 3000) await db.transaction(async (tx: any) => {
   for (const r of load("restaurants"))
     await tx.query("insert into restaurants values($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing",
       [r.id, r.name, r.city, r.cuisine, r.rating, r.lat, r.lng, r.is_open]);
