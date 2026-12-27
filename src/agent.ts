@@ -22,7 +22,7 @@ export type Emit = (e: Record<string, unknown>) => void;
 
 async function gemini(history: any[], tools: unknown[], emit: Emit, system: string) {
   const base = process.env.GEMINI_BASE ?? "https://generativelanguage.googleapis.com";
-  const send = () => fetch(`${base}/v1beta/models/${MODEL}:generateContent`, {
+  const send = () => fetch(`${base}/v1beta/models/${MODEL}:streamGenerateContent?alt=sse`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: history,
@@ -34,11 +34,25 @@ async function gemini(history: any[], tools: unknown[], emit: Emit, system: stri
     res = await send();
   }
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const data = (await res.json()) as any;
+  const parts: any[] = [];
+  let data: any = {}, buf = "";
+  const decoder = new TextDecoder();
+  for await (const chunk of res.body as any) {
+    buf += decoder.decode(chunk, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop()!;
+    for (const line of lines.filter((l) => l.startsWith("data: "))) {
+      data = JSON.parse(line.slice(6));
+      for (const p of data.candidates?.[0]?.content?.parts ?? []) {
+        parts.push(p); // kept as sent, including thought signatures
+        if (p.text && !p.thought) emit({ type: "delta", text: p.text });
+      }
+    }
+  }
   const um = data.usageMetadata ?? {};
   emit({ type: "usage", in: um.promptTokenCount ?? 0, out: (um.candidatesTokenCount ?? 0) + (um.thoughtsTokenCount ?? 0) });
-  const content = data.candidates?.[0]?.content;
-  if (!content?.parts) throw new Error("Gemini returned no answer");
+  const content = { role: "model", parts };
+  if (!content.parts.length) throw new Error("Gemini returned no answer");
   return content;
 }
 

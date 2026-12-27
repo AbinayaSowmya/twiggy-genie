@@ -10,7 +10,7 @@ test("agent orders only after yes (Gemini faked)", async () => {
   const script = [{ functionCall: { name: "add_to_cart", args: { dishId: "d1", qty: 1 } } },
     { functionCall: { name: "preview_order", args: {} } }, { text: "Reply yes" }];
   globalThis.fetch = (async (u: any, o: any) => String(u).includes("googleapis")
-    ? Response.json({ candidates: [{ content: { role: "model", parts: [script.shift()] } }] }) : real(u, o)) as typeof fetch;
+    ? new Response("data: " + JSON.stringify({ candidates: [{ content: { parts: [script.shift()] } }] }) + "\r\n\r\n") : real(u, o)) as typeof fetch;
   try {
     const { token } = await createUser({ diet: "veg", allergens: [], city: "Chennai", budget: 500 });
     const url = `http://localhost:${(server.address() as any).port}/mcp`, seen: any[] = [];

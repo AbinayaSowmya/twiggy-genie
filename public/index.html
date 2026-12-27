@@ -64,13 +64,16 @@ chips.onclick=e=>{if(e.target.tagName!=="BUTTON"||b.disabled)return;m.value=e.ta
 f.onsubmit=async e=>{e.preventDefault();const message=m.value.trim();if(!message||b.disabled)return;
  m.value="";b.disabled=true;add(message,"me");fly();
  try{const r=await fetch("api/chat",{method:"POST",headers:headers(),body:JSON.stringify({token,message})});if(r.status===401)return out();
-  const rd=r.body.pipeThrough(new TextDecoderStream()).getReader();let buf="";
+  const rd=r.body.pipeThrough(new TextDecoderStream()).getReader();let buf="",live;
   for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;const lines=buf.split("\n");buf=lines.pop();
    for(const l of lines){const ev=JSON.parse(l);
     if(ev.type==="tool")add("✨ "+ev.name.replace(/_/g," "),"tool");
     if(ev.type==="result"&&ev.out.error)add("⚠️ "+ev.out.error,"tool");
     if(ev.type==="result"&&ev.name==="place_order"&&ev.out.orderId)watch(ev.out.orderId).catch(()=>{});
-    if(ev.type==="text"||ev.type==="error")add(ev.text);
+    if(ev.type==="delta"){if(!live){add("");live=log.lastChild}live.textContent+=ev.text.replace(/\*\*/g,"");live.scrollIntoView({block:"nearest"})}
+    if(ev.type==="tool")live=null;
+    if(ev.type==="text"){if(live){live.textContent=ev.text;live=null}else add(ev.text)}
+    if(ev.type==="error")add(ev.text);
     if(ev.type==="cart")showCart(ev.cart)}}
   await extras()
  }catch(err){add("Request failed: "+err.message)}
