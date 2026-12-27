@@ -2,6 +2,7 @@ import express, { type Request, type Response } from "express";
 import { z } from "zod";
 import * as core from "./core.js";
 import { chat } from "./agent.js";
+import { destination, latestOrder, usual } from "./extras.js";
 import { handleMcp } from "./mcp.js";
 
 export const app = express();
@@ -34,6 +35,29 @@ app.get("/api/profile", authed(async (u) => core.getProfile(u)));
 app.put("/api/profile", authed((u, r) => core.updateProfile(u, r.body)));
 app.get("/api/restaurants", authed((u) => core.restaurants(u)));
 app.get("/api/restaurants/:id/menu", authed((u, r) => core.menu(u, String(r.params.id))));
+app.get("/api/usual", authed((u) => usual(u)));
+app.get("/api/latest-order", authed((u) => latestOrder(u)));
+app.get("/api/destination", authed((u) => destination(u)));
+// Live tracking over server-sent events.
+app.get("/api/orders/:id/stream", async (req, res) => {
+  const u = await core.userFromToken(req.headers.authorization?.replace("Bearer ", "") ?? "");
+  const id = Number(req.params.id);
+  if (!u || !Number.isInteger(id)) { res.status(401).end(); return; }
+  let last = "", timer: NodeJS.Timeout | undefined, closed = false;
+  res.on("close", () => { closed = true; clearTimeout(timer); });
+  const tick = async () => {
+    try {
+      const o = await core.track(u, id);
+      if (closed) return;
+      if (!res.headersSent) res.setHeader("Content-Type", "text/event-stream");
+      if (o.status !== last) res.write(`data: ${JSON.stringify(o)}\n\n`);
+      last = o.status;
+      if (o.status === "DELIVERED" || o.status === "CANCELLED") res.end();
+      else timer = setTimeout(tick, 3000);
+    } catch { if (!res.headersSent) res.status(404); res.end(); }
+  };
+  await tick();
+});
 app.get("/api/cart", authed((u) => core.viewCart(u)));
 app.put("/api/cart", authed((u, r) => core.setCartItem(u, String(r.body.dishId), r.body.qty)));
 app.post("/api/orders/preview", authed((u) => core.preview(u)));

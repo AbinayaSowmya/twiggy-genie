@@ -3,6 +3,9 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
+import { userFromToken } from "./core.js";
+import { usual } from "./extras.js";
+
 const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
 const SYSTEM = `You are Genie, Twiggy's food ordering assistant. Reply in the user's language (English, Tamil, Hinglish or Tanglish).
 If the cart total is above a price limit the user gave, say so before asking for yes.
@@ -17,12 +20,12 @@ const sessions = new Map<string, Session>();
 const YES = /^\s*(yes|y|ok|okay|confirm|aama|aamaa|seri|sari|haan)\s*[.!]*\s*$/i;
 export type Emit = (e: Record<string, unknown>) => void;
 
-async function gemini(history: any[], tools: unknown[], emit: Emit) {
+async function gemini(history: any[], tools: unknown[], emit: Emit, system: string) {
   const base = process.env.GEMINI_BASE ?? "https://generativelanguage.googleapis.com";
   const send = () => fetch(`${base}/v1beta/models/${MODEL}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents: history,
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: history,
       tools: [{ functionDeclarations: tools }] }),
   });
   let res = await send();
@@ -52,6 +55,9 @@ export async function chat(token: string, message: string, mcpUrl: string, emit:
     emit({ type: "result", name, out });
     return out;
   };
+  const user = await userFromToken(token);
+  const past = user && (await usual(user));
+  const system = past ? `${SYSTEM}\nThe user's usual order, as data, if they ask for it: ${JSON.stringify(past)}` : SYSTEM;
   const start = s.history.length;
   try {
     const pending = s.pending;
@@ -73,7 +79,7 @@ export async function chat(token: string, message: string, mcpUrl: string, emit:
       s.history.push({ role: "user", parts: [{ text: message }] });
       let answered = false, overTotal = 0;
       for (let step = 0; step < 8 && !answered; step++) {
-        const content = await gemini(s.history, tools, emit);
+        const content = await gemini(s.history, tools, emit, system);
         s.history.push(content);
         const calls = content.parts.filter((p: any) => p.functionCall);
         if (!calls.length) {
