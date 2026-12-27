@@ -63,6 +63,12 @@ Genie understands Hinglish and replies in it. Try:
 - `do kar do` (make it two)
 - `haan` after the preview, to place the order
 
+- ## Extras
+
+- **Your usual:** after an order, a button offers your most frequently placed order again.
+- **Live tracking:** order status is pushed to the chat page over server-sent events.
+- **Genie messenger:** an animation shows your message travelling to the restaurant. It is visual only.
+
 ## Known limits
 
 - Delivery time assumes 3 minutes per km, measured from the city centre when there is no saved location.
@@ -71,3 +77,4 @@ Genie understands Hinglish and replies in it. Try:
 - Above ₹2,000, `place_order` needs `confirmHighValue`. An external MCP client sets this itself, so the server cannot prove the user was asked.
 - Chat history and pending confirmations in Genie are held in memory and reset on restart.
 - Chat shows tool calls live but does not stream the reply word by word.
+- The Gemini free tier limits requests per minute and per day, so chat can return a 429 error.
