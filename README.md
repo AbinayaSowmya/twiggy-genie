@@ -54,6 +54,15 @@ One run on `gemini-3.5-flash-lite` (2026-12-26), over all 40 intents:
 
 The script's checks are lenient: refusal intents are checked only for violations and unconfirmed orders.
 
+## Bonus: Hinglish ordering
+
+Genie understands Hinglish and replies in it. Try:
+
+- `kuch teekha khana hai, 300 ke andar` (something spicy, under ₹300)
+- then pick a dish from the list, e.g. `chilli paneer`
+- `do kar do` (make it two)
+- `haan` after the preview, to place the order
+
 ## Known limits
 
 - Delivery time assumes 3 minutes per km, measured from the city centre when there is no saved location.
